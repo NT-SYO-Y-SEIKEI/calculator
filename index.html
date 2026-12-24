@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>設定値 上下限計算機</title>
+<style>
+:root{font-family:system-ui,-apple-system,'Yu Gothic',sans-serif;color:#172334;background:#f1f5f9}*{box-sizing:border-box}body{margin:0;padding:18px 12px}.wrap{max-width:720px;margin:auto}h1{font-size:1.55rem;margin:0 0 8px}p{line-height:1.6}.muted{color:#506175;font-size:.88rem}.card{background:white;border-radius:14px;padding:17px;margin:14px 0;box-shadow:0 2px 10px #17233413}h2{font-size:1.1rem;margin:0 0 12px;border-left:4px solid #2563eb;padding-left:9px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-size:.92rem;font-weight:600;margin-bottom:5px}.field input{width:100%;padding:12px 10px;font-size:1.1rem;border:1px solid #a9b7c8;border-radius:9px;background:#fff;color:#172334}.field input:focus{outline:3px solid #93c5fd;border-color:#2563eb}.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions button{font-size:1.05rem;font-weight:700;border:0;border-radius:10px;padding:15px 10px;cursor:pointer}.primary{background:#1d4ed8;color:white}.reset{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5!important}.status{min-height:1.5em;color:#b91c1c;font-weight:600}.results{display:none}.results.show{display:block}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #dbe3ed;padding:11px 8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#eaf2ff;font-size:.9rem}td{font-size:1rem}small{display:block;margin-top:7px;color:#526277}.note{background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:10px;font-size:.88rem} @media(max-width:380px){.grid{gap:9px}.card{padding:13px}th,td{padding:9px 4px;font-size:.85rem}}
+input[id$="Pct"]{background:#fff3a3!important;border:2px solid #d6a600!important}input[id$="Pct"]:focus{outline:3px solid #facc15}
+/* Mobile-friendly result cards */
+#output tr td:nth-child(3){font-weight:800;color:#1d4ed8;background:#eff6ff}
+@media(max-width:600px){
+ .tablewrap{overflow:visible}table,tbody{display:block;width:100%}thead{display:none}
+ #output{display:grid;gap:12px}
+ #output tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 6px #17233410}
+ #output td{display:block;text-align:center;padding:12px 4px;font-size:1.1rem;border:0;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ #output td:first-child{grid-column:1/-1;text-align:left;font-weight:800;background:#e2e8f0;color:#172334;padding:10px 12px;font-size:1rem}
+ #output td:not(:first-child)::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:600;color:#475569;margin-bottom:6px}
+ #output td:nth-child(3){background:#dbeafe;color:#1d4ed8}
+}
+</style></head><body><main class="wrap"><h1>設定値 上下限計算機</h1><p class="muted">数値を入力して「計算する」を押してください。リセットで入力値と結果を消去できます。</p>
+<form id="calc" novalidate>
+<section class="card"><h2>計量設定</h2><div class="grid"><div class="field"><label for="measure">計量値 (mm)</label><input id="measure" type="number" inputmode="decimal" step="0.1" min="0" placeholder="例: 40.0"></div><div class="field"><label for="measurePct">切替設定 (%)</label><input id="measurePct" value="3" type="number" inputmode="decimal" step="any" min="0" placeholder="例: 10" required></div></div></section>
+<section class="card"><h2>切替設定</h2><div class="grid" id="switchFields"></div></section>
+<section class="card"><h2>速度設定</h2><div class="grid" id="speedFields"></div></section>
+<section class="card"><h2>保圧設定</h2><div class="grid" id="pressureFields"></div></section>
+<div class="actions"><button class="primary" type="submit">計算する</button><button class="reset" type="button" id="clear">リセット</button></div><p class="status" id="status" role="alert" aria-live="polite"></p></form>
+<section class="card results" id="results" aria-live="polite"><h2>計算結果</h2><p id="correction"></p><div class="tablewrap"><table><thead><tr><th>項目</th><th>下限値</th><th>センター値</th><th>上限値</th></tr></thead><tbody id="output"></tbody></table></div><small>速度・保圧の計算結果は小数点第2位以下を切り捨てて表示します。</small></section>
+<p class="note">※切替値はご指定の計算式に従い「下限＝元の値＋補正値」「上限＝元の値−補正値」で表示します。そのため下限の数値が上限より大きくなる場合があります。実際の管理基準に使用する前にご確認ください。</p></main>
+<script>
+(()=>{'use strict';
+const form=document.getElementById('calc'),status=document.getElementById('status'),results=document.getElementById('results'),output=document.getElementById('output'),correction=document.getElementById('correction');
+function addFields(container,prefix,label,count,percent){const el=document.getElementById(container);for(let i=1;i<=count;i++){const box=document.createElement('div');box.className='field';const id=prefix+i;box.innerHTML=`<label for="${id}">${label}${i}</label><input id="${id}" type="number" inputmode="decimal" min="0" step="0.1" placeholder="例: 50.0">`;el.appendChild(box)}if(percent){const box=document.createElement('div');box.className='field';box.innerHTML=`<label for="${prefix}Pct">${label}設定 (%)</label><input id="${prefix}Pct" value="10" type="number" inputmode="decimal" min="0" step="any" placeholder="例: 10" required>`;el.appendChild(box)}}
+addFields('switchFields','switch','切替値',3,false);addFields('speedFields','speed','速度',3,true);addFields('pressureFields','pressure','保圧',3,true);
+const ids=['measure','measurePct',...['switch','speed','pressure'].flatMap(p=>[p+'1',p+'2',p+'3']), 'speedPct','pressurePct'];
+function read(){const data={};for(const id of ids){const el=document.getElementById(id),raw=el.value.trim();if(raw===''){if(id.endsWith('Pct'))throw new Error(el.previousElementSibling.textContent+'を入力してください。');data[id]=null;continue}const n=Number(raw);if(!Number.isFinite(n)||n<0){throw new Error(el.previousElementSibling.textContent+'に0以上の数値を入力してください。')}if(!id.endsWith('Pct')&&Math.abs(n*10-Math.round(n*10))>1e-7){throw new Error(el.previousElementSibling.textContent+'は小数点第1位まで入力してください。')}data[id]=n}if([1,2,3].some(i=>data['switch'+i]!==null)&&data.measure===null)throw new Error('切替値を計算する場合は計量値を入力してください。');return data}
+const cut1=n=>Math.trunc((n+Number.EPSILON*Math.max(1,Math.abs(n)))*10)/10;
+const fmt1=n=>cut1(n).toFixed(1);
+const fmt2=n=>(Math.round(n*100)/100).toFixed(2);
+function row(label,low,center,high,digits){const tr=document.createElement('tr');[label,digits===1?fmt1(low):fmt2(low),center.toFixed(1),digits===1?fmt1(high):fmt2(high)].forEach((s,i)=>{const td=document.createElement('td');td.textContent=s;if(i>0)td.dataset.label=['','下限値','センター値','上限値'][i];tr.appendChild(td)});output.appendChild(tr)}
+form.addEventListener('submit',e=>{e.preventDefault();status.textContent='';results.classList.remove('show');try{const d=read();const adj=d.measure===null?null:(d.measure>=50?0.15:d.measure*d.measurePct/100);output.replaceChildren();correction.textContent=adj===null?'':'切替値の補正値: '+fmt2(adj)+' mm'+(d.measure>=50?'（計量値50以上の固定値）':'');for(let i=1;i<=3;i++){let v=d['switch'+i];if(v!==null)row('切替値'+i,v+adj,v,v-adj,2)}for(const [prefix,label] of [['speed','速度'],['pressure','保圧']]){const pct=d[prefix+'Pct']/100;for(let i=1;i<=3;i++){let v=d[prefix+i];if(v!==null)row(label+i,v*(1-pct),v,v*(1+pct),1)}}if(!output.children.length){status.textContent='切替値・速度・保圧のいずれかを入力してください。';return}results.classList.add('show');results.scrollIntoView({behavior:'smooth',block:'start'})}catch(err){status.textContent=err.message}});
+document.getElementById('clear').addEventListener('click',()=>{form.reset();output.replaceChildren();correction.textContent='';results.classList.remove('show');status.textContent='';document.getElementById('measure').focus()});
+})();
+</script></body></html>
